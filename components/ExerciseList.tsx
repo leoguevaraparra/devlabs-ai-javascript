@@ -42,9 +42,9 @@ const ExerciseList: React.FC<ExerciseListProps> = ({ exercises, selectedId, prog
       />
 
       <div className={clsx(
-        "bg-[#18181b] border-r border-[#27272a] flex flex-col h-full font-sans transition-transform duration-300 z-50",
-        "fixed inset-y-0 left-0 w-80 lg:relative lg:translate-x-0",
-        isOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"
+        "bg-[#18181b] border-r border-[#27272a] flex flex-col h-full font-sans z-50",
+        "fixed inset-y-0 left-0 w-80 lg:relative lg:w-full lg:translate-x-0 transition-transform duration-300 lg:transition-none",
+        isOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full lg:translate-x-0"
       )}>
         <div className="p-5 border-b border-[#27272a]">
           <h2 className="text-xl font-bold text-white mb-4 tracking-tight">DevLab<span className="text-blue-500">Pro</span></h2>

@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
+import { Panel, Group, Separator, useDefaultLayout, usePanelRef } from 'react-resizable-panels';
 import { SAMPLE_EXERCISES } from './constants';
 import { Exercise, GlobalProgress, ExerciseProgress, Difficulty } from './types';
 import { useLTI } from './hooks/useLTI';
@@ -36,6 +37,8 @@ const App: React.FC = () => {
     return SAMPLE_EXERCISES[0].initialCode;
   });
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const sidebarPanelRef = usePanelRef();
 
   const progressValues = Object.values(progress) as ExerciseProgress[];
   const totalExercises = SAMPLE_EXERCISES.length;
@@ -149,6 +152,21 @@ const App: React.FC = () => {
     }));
   };
 
+  const mainLayout = useDefaultLayout({ id: 'devlab-main-layout' });
+  const topLayout = useDefaultLayout({ id: 'devlab-top-layout' });
+  const bottomLayout = useDefaultLayout({ id: 'devlab-bottom-layout' });
+  const verticalLayout = useDefaultLayout({ id: 'devlab-vertical-layout' });
+
+  const toggleSidebar = () => {
+    const panel = sidebarPanelRef.current;
+    if (!panel) return;
+    if (isSidebarCollapsed) {
+      panel.expand();
+    } else {
+      panel.collapse();
+    }
+  };
+
   // Renderizado Condicional para estados de carga LTI
   if (ltiFlow !== 'IDLE') {
     return (
@@ -189,6 +207,16 @@ const App: React.FC = () => {
 
       <div className="bg-[#18181b] border-b border-[#27272a] p-3 flex flex-wrap items-center justify-between z-10 relative shadow-sm">
         <div className="flex items-center gap-4 flex-1 min-w-[250px]">
+          {/* Desktop sidebar toggle */}
+          <button
+            onClick={toggleSidebar}
+            className="hidden lg:flex items-center justify-center w-8 h-8 rounded-md bg-[#27272a] hover:bg-[#3f3f46] text-gray-400 hover:text-white transition-all"
+            title={isSidebarCollapsed ? 'Mostrar ejercicios' : 'Ocultar ejercicios'}
+          >
+            <svg className={`w-4 h-4 transition-transform duration-200 ${isSidebarCollapsed ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
+            </svg>
+          </button>
           <span className="text-sm font-bold text-gray-400 uppercase tracking-wider text-[10px]">Progreso Global</span>
           <div className="flex-1 h-2 bg-gray-800 rounded-full overflow-hidden max-w-md">
             <div
@@ -203,7 +231,209 @@ const App: React.FC = () => {
         </div>
       </div>
 
-      <div className="flex flex-1 overflow-hidden relative">
+      {/* ====== DESKTOP: Resizable Panel Layout (lg+) ====== */}
+      <div className="flex-1 overflow-hidden hidden lg:flex relative">
+        <Group orientation="horizontal" defaultLayout={mainLayout.defaultLayout} onLayoutChanged={mainLayout.onLayoutChanged}>
+          {/* Sidebar Panel — Collapsible */}
+          <Panel
+            panelRef={sidebarPanelRef}
+            id="sidebar"
+            defaultSize="20%"
+            minSize="15%"
+            maxSize="30%"
+            collapsible={true}
+            collapsedSize="0%"
+            onResize={(size) => {
+              setIsSidebarCollapsed(size.asPercentage < 1);
+            }}
+          >
+            <div className="h-full overflow-hidden">
+              <ExerciseList
+                exercises={SAMPLE_EXERCISES}
+                selectedId={currentExercise.id}
+                progress={progress}
+                onSelect={handleExerciseSelect}
+                isOpen={true}
+                onClose={() => {}}
+              />
+            </div>
+          </Panel>
+
+          <Separator className="resize-handle-horizontal" />
+
+          {/* Main Content Panel */}
+          <Panel id="main" defaultSize="80%" minSize="50%">
+            <Group orientation="vertical" defaultLayout={verticalLayout.defaultLayout} onLayoutChanged={verticalLayout.onLayoutChanged}>
+              {/* Top: Instructions + Editor */}
+              <Panel id="top" defaultSize="65%" minSize="30%">
+                <Group orientation="horizontal" defaultLayout={topLayout.defaultLayout} onLayoutChanged={topLayout.onLayoutChanged}>
+                  {/* Instructions Panel */}
+                  <Panel id="instructions" defaultSize="35%" minSize="20%" maxSize="60%">
+                    <div className="h-full overflow-y-auto custom-scrollbar p-5 bg-[#0f0f11]">
+                      <div className="mb-6">
+                        <div className="flex items-center gap-3 mb-3">
+                          <h1 className="text-2xl font-bold text-white tracking-tight">{currentExercise.title}</h1>
+                        </div>
+
+                        <div className="flex gap-2 mb-4">
+                          <span className="text-[10px] bg-blue-500/10 text-blue-400 border border-blue-500/20 px-2 py-0.5 rounded font-bold uppercase tracking-wider">
+                            {currentExercise.category}
+                          </span>
+                          <span className="text-[10px] bg-purple-500/10 text-purple-400 border border-purple-500/20 px-2 py-0.5 rounded font-bold uppercase tracking-wider">
+                            {currentExercise.difficulty}
+                          </span>
+                        </div>
+
+                        <p className="text-gray-400 text-sm leading-relaxed mb-6">{currentExercise.description}</p>
+
+                        <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-5 mb-6 shadow-sm">
+                          <h3 className="font-bold text-gray-200 mb-3 uppercase text-xs tracking-widest flex items-center gap-2">
+                            <svg className="w-4 h-4 text-orange-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                            </svg>
+                            Instrucciones
+                          </h3>
+                          <div className="text-sm text-gray-300 whitespace-pre-wrap leading-7 font-medium font-mono">
+                            {currentExercise.instructions}
+                          </div>
+                        </div>
+
+                        <div className="space-y-3">
+                          <h4 className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">Tips del Mentor</h4>
+                          {currentExercise.hints.map((hint, idx) => (
+                            <div key={idx} className="flex gap-3 items-start bg-yellow-500/5 p-3 rounded-lg text-xs text-yellow-500/80 border border-yellow-500/10">
+                              <span className="text-lg leading-none">💡</span>
+                              <span>{hint}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </Panel>
+
+                  <Separator className="resize-handle-horizontal" />
+
+                  {/* Editor Panel */}
+                  <Panel id="editor" defaultSize="65%" minSize="30%">
+                    <div className="h-full flex flex-col relative bg-[#1e1e1e]">
+                      <div className="flex-1 relative">
+                        <CodeEditor
+                          code={code}
+                          onChange={handleCodeChange}
+                          language={currentExercise.language}
+                        />
+                      </div>
+                      <div className="absolute bottom-6 right-6 z-10">
+                        <button
+                          onClick={handleRunCode}
+                          disabled={isEvaluating}
+                          className={`
+                            flex items-center gap-3 px-6 py-3 rounded-lg font-bold text-sm uppercase tracking-wide transition-all shadow-xl
+                            ${isEvaluating
+                              ? 'bg-gray-700 cursor-wait text-gray-400'
+                              : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-blue-900/40 hover:-translate-y-1 active:translate-y-0'}
+                          `}
+                        >
+                          {isEvaluating ? (
+                            <>
+                              <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                              Analizando...
+                            </>
+                          ) : (
+                            <>
+                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                              </svg>
+                              Ejecutar &amp; Validar
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </Panel>
+                </Group>
+              </Panel>
+
+              <Separator className="resize-handle-vertical" />
+
+              {/* Bottom: Console + AI Feedback */}
+              <Panel id="bottom" defaultSize="35%" minSize="15%">
+                <Group orientation="horizontal" defaultLayout={bottomLayout.defaultLayout} onLayoutChanged={bottomLayout.onLayoutChanged}>
+                  {/* Console */}
+                  <Panel id="console" defaultSize="50%" minSize="25%">
+                    <div className="h-full bg-[#0f0f11]">
+                      <Console
+                        output={evaluation ? evaluation.consoleOutput : ''}
+                        isError={evaluation ? !evaluation.passed : false}
+                      />
+                    </div>
+                  </Panel>
+
+                  <Separator className="resize-handle-horizontal" />
+
+                  {/* AI Tutor Feedback */}
+                  <Panel id="ai-tutor" defaultSize="50%" minSize="25%">
+                    <div className="h-full p-6 overflow-y-auto custom-scrollbar bg-[#0f0f11]">
+                      <div className="h-full">
+                        <div className="flex justify-between items-center mb-4">
+                          <h3 className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em] flex items-center gap-2">
+                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            Análisis del Tutor IA
+                          </h3>
+                          {evaluation && (
+                            <span className={`text-[10px] px-3 py-1 rounded-full font-bold border ${evaluation.passed ? 'bg-green-500/10 text-green-400 border-green-500/20' : 'bg-red-500/10 text-red-400 border-red-500/20'}`}>
+                              {evaluation.passed ? 'CLEAN CODE' : 'ISSUES FOUND'}
+                            </span>
+                          )}
+                        </div>
+
+                        {!evaluation && (
+                          <div className="h-full flex flex-col items-center justify-center text-gray-600 space-y-4 opacity-50">
+                            <svg className="w-12 h-12 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M19.428 15.428a2 2 0 00-1.022-.547l-2.384-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+                            </svg>
+                            <span className="text-sm font-medium tracking-wide">Esperando análisis...</span>
+                          </div>
+                        )}
+
+                        {evaluation && (
+                          <div className="space-y-4 animate-fadeIn">
+                            <div className="flex items-center gap-4 bg-[#18181b] p-4 rounded-lg border border-[#27272a]">
+                              <div className="text-center px-4 border-r border-[#27272a]">
+                                <span className={`text-3xl font-black ${evaluation.score >= 80 ? 'text-green-400' : 'text-orange-400'}`}>{evaluation.score}</span>
+                                <span className="block text-[10px] text-gray-500 font-bold uppercase">Score</span>
+                              </div>
+                              <p className="text-sm text-gray-300 italic leading-relaxed flex-1">"{evaluation.feedback}"</p>
+                            </div>
+
+                            {evaluation.suggestions.length > 0 && (
+                              <div className="space-y-2">
+                                <h4 className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">Sugerencias (ESLint)</h4>
+                                {evaluation.suggestions.map((s, i) => (
+                                  <div key={i} className="text-xs text-gray-400 flex gap-3 items-center bg-[#18181b] p-2.5 rounded border border-[#27272a] hover:border-gray-600 transition-colors">
+                                    <span className="text-orange-500 font-mono font-bold">⚠</span>
+                                    <span className="font-mono">{s}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </Panel>
+                </Group>
+              </Panel>
+            </Group>
+          </Panel>
+        </Group>
+      </div>
+
+      {/* ====== MOBILE: Original stacked layout (< lg) ====== */}
+      <div className="flex-1 overflow-hidden flex lg:hidden relative">
         <ExerciseList
           exercises={SAMPLE_EXERCISES}
           selectedId={currentExercise.id}
@@ -213,152 +443,54 @@ const App: React.FC = () => {
           onClose={() => setIsSidebarOpen(false)}
         />
 
-        <main className="flex-1 flex flex-col min-w-0 bg-[#0f0f11] w-full">
-          {/* Top Split: Instructions & Editor */}
-          <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-y-auto lg:overflow-hidden">
-            {/* Instructions Panel */}
-            <div className="w-full lg:w-[35%] p-5 border-b lg:border-b-0 lg:border-r border-[#27272a] custom-scrollbar lg:overflow-y-auto h-auto lg:h-full">
-              <div className="mb-6">
-                <div className="flex items-center gap-3 mb-3">
-                  <h1 className="text-2xl font-bold text-white tracking-tight">{currentExercise.title}</h1>
-                </div>
-
-                <div className="flex gap-2 mb-4">
-                  <span className="text-[10px] bg-blue-500/10 text-blue-400 border border-blue-500/20 px-2 py-0.5 rounded font-bold uppercase tracking-wider">
-                    {currentExercise.category}
-                  </span>
-                  <span className="text-[10px] bg-purple-500/10 text-purple-400 border border-purple-500/20 px-2 py-0.5 rounded font-bold uppercase tracking-wider">
-                    {currentExercise.difficulty}
-                  </span>
-                </div>
-
-                <p className="text-gray-400 text-sm leading-relaxed mb-6">{currentExercise.description}</p>
-
-                <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-5 mb-6 shadow-sm">
-                  <h3 className="font-bold text-gray-200 mb-3 uppercase text-xs tracking-widest flex items-center gap-2">
-                    <svg className="w-4 h-4 text-orange-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-                    </svg>
-                    Instrucciones
-                  </h3>
-                  <div className="text-sm text-gray-300 whitespace-pre-wrap leading-7 font-medium font-mono">
-                    {currentExercise.instructions}
-                  </div>
-                </div>
-
-                <div className="space-y-3">
-                  <h4 className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">Tips del Mentor</h4>
-                  {currentExercise.hints.map((hint, idx) => (
-                    <div key={idx} className="flex gap-3 items-start bg-yellow-500/5 p-3 rounded-lg text-xs text-yellow-500/80 border border-yellow-500/10">
-                      <span className="text-lg leading-none">💡</span>
-                      <span>{hint}</span>
-                    </div>
-                  ))}
-                </div>
+        <main className="flex-1 flex flex-col min-w-0 bg-[#0f0f11] w-full overflow-y-auto">
+          {/* Instructions */}
+          <div className="p-5 border-b border-[#27272a]">
+            <div className="mb-6">
+              <h1 className="text-2xl font-bold text-white tracking-tight mb-3">{currentExercise.title}</h1>
+              <div className="flex gap-2 mb-4">
+                <span className="text-[10px] bg-blue-500/10 text-blue-400 border border-blue-500/20 px-2 py-0.5 rounded font-bold uppercase tracking-wider">{currentExercise.category}</span>
+                <span className="text-[10px] bg-purple-500/10 text-purple-400 border border-purple-500/20 px-2 py-0.5 rounded font-bold uppercase tracking-wider">{currentExercise.difficulty}</span>
               </div>
-            </div>
-
-            {/* Editor Panel */}
-            <div className="w-full lg:w-[65%] flex flex-col relative bg-[#1e1e1e] min-h-[500px] lg:min-h-0">
-              <div className="flex-1 relative flex flex-col">
-                <div className="flex-1 relative">
-                  <CodeEditor
-                    code={code}
-                    onChange={handleCodeChange}
-                    language={currentExercise.language}
-                  />
-                </div>
-
-                <div className="lg:absolute lg:bottom-6 lg:right-6 lg:z-10 w-full lg:w-auto p-4 lg:p-0 bg-[#1e1e1e] lg:bg-transparent border-t lg:border-t-0 border-[#27272a] flex justify-end">
-                  <button
-                    onClick={handleRunCode}
-                    disabled={isEvaluating}
-                    className={`
-                      flex items-center gap-3 px-6 py-3 rounded-lg font-bold text-sm uppercase tracking-wide transition-all shadow-xl w-full lg:w-auto justify-center
-                      ${isEvaluating
-                        ? 'bg-gray-700 cursor-wait text-gray-400'
-                        : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-blue-900/40 hover:-translate-y-1 active:translate-y-0'}
-                    `}
-                  >
-                    {isEvaluating ? (
-                      <>
-                        <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-                        Analizando...
-                      </>
-                    ) : (
-                      <>
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                        Ejecutar & Validar
-                      </>
-                    )}
-                  </button>
-                </div>
+              <p className="text-gray-400 text-sm leading-relaxed mb-4">{currentExercise.description}</p>
+              <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-5 mb-4 shadow-sm">
+                <h3 className="font-bold text-gray-200 mb-3 uppercase text-xs tracking-widest">Instrucciones</h3>
+                <div className="text-sm text-gray-300 whitespace-pre-wrap leading-7 font-medium font-mono">{currentExercise.instructions}</div>
               </div>
             </div>
           </div>
 
-          {/* Bottom Split: Console & Feedback */}
-          <div className="h-64 flex flex-col lg:flex-row border-t border-[#27272a] bg-[#0f0f11]">
-            <div className="w-full lg:w-1/2 p-0 border-b lg:border-b-0 lg:border-r border-[#27272a]">
-              <Console
-                output={evaluation ? evaluation.consoleOutput : ''}
-                isError={evaluation ? !evaluation.passed : false}
-              />
-            </div>
+          {/* Editor */}
+          <div className="min-h-[400px] bg-[#1e1e1e]">
+            <CodeEditor code={code} onChange={handleCodeChange} language={currentExercise.language} />
+          </div>
+          <div className="p-4 bg-[#1e1e1e] border-t border-[#27272a] flex justify-end">
+            <button
+              onClick={handleRunCode}
+              disabled={isEvaluating}
+              className={`flex items-center gap-3 px-6 py-3 rounded-lg font-bold text-sm uppercase tracking-wide transition-all shadow-xl w-full justify-center ${isEvaluating ? 'bg-gray-700 cursor-wait text-gray-400' : 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white'}`}
+            >
+              {isEvaluating ? 'Analizando...' : 'Ejecutar & Validar'}
+            </button>
+          </div>
 
-            <div className="w-full lg:w-1/2 p-6 overflow-y-auto">
-              <div className="h-full">
-                <div className="flex justify-between items-center mb-4">
-                  <h3 className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em] flex items-center gap-2">
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    Análisis del Tutor IA
-                  </h3>
-                  {evaluation && (
-                    <span className={`text-[10px] px-3 py-1 rounded-full font-bold border ${evaluation.passed ? 'bg-green-500/10 text-green-400 border-green-500/20' : 'bg-red-500/10 text-red-400 border-red-500/20'}`}>
-                      {evaluation.passed ? 'CLEAN CODE' : 'ISSUES FOUND'}
-                    </span>
-                  )}
+          {/* Console */}
+          <div className="h-48 border-t border-[#27272a]">
+            <Console output={evaluation ? evaluation.consoleOutput : ''} isError={evaluation ? !evaluation.passed : false} />
+          </div>
+
+          {/* AI Feedback */}
+          <div className="p-6 border-t border-[#27272a]">
+            <h3 className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em] mb-4">Análisis del Tutor IA</h3>
+            {!evaluation && <p className="text-gray-600 text-sm">Esperando análisis...</p>}
+            {evaluation && (
+              <div className="space-y-4 animate-fadeIn">
+                <div className="flex items-center gap-4 bg-[#18181b] p-4 rounded-lg border border-[#27272a]">
+                  <span className={`text-3xl font-black ${evaluation.score >= 80 ? 'text-green-400' : 'text-orange-400'}`}>{evaluation.score}</span>
+                  <p className="text-sm text-gray-300 italic flex-1">"{evaluation.feedback}"</p>
                 </div>
-
-                {!evaluation && (
-                  <div className="h-full flex flex-col items-center justify-center text-gray-600 space-y-4 opacity-50">
-                    <svg className="w-12 h-12 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M19.428 15.428a2 2 0 00-1.022-.547l-2.384-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
-                    </svg>
-                    <span className="text-sm font-medium tracking-wide">Esperando análisis...</span>
-                  </div>
-                )}
-
-                {evaluation && (
-                  <div className="space-y-4 animate-fadeIn">
-                    <div className="flex items-center gap-4 bg-[#18181b] p-4 rounded-lg border border-[#27272a]">
-                      <div className="text-center px-4 border-r border-[#27272a]">
-                        <span className={`text-3xl font-black ${evaluation.score >= 80 ? 'text-green-400' : 'text-orange-400'}`}>{evaluation.score}</span>
-                        <span className="block text-[10px] text-gray-500 font-bold uppercase">Score</span>
-                      </div>
-                      <p className="text-sm text-gray-300 italic leading-relaxed flex-1">"{evaluation.feedback}"</p>
-                    </div>
-
-                    {evaluation.suggestions.length > 0 && (
-                      <div className="space-y-2">
-                        <h4 className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">Sugerencias (ESLint)</h4>
-                        {evaluation.suggestions.map((s, i) => (
-                          <div key={i} className="text-xs text-gray-400 flex gap-3 items-center bg-[#18181b] p-2.5 rounded border border-[#27272a] hover:border-gray-600 transition-colors">
-                            <span className="text-orange-500 font-mono font-bold">⚠</span>
-                            <span className="font-mono">{s}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
               </div>
-            </div>
+            )}
           </div>
         </main>
       </div>
