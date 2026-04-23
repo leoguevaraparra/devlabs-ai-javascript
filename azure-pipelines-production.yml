@@ -1,0 +1,114 @@
+# ============================================================
+# Azure DevOps Pipeline — Production (DevLabs M1-S1)
+# ============================================================
+# Builds the Docker image, pushes to Docker Hub,
+# and deploys to the production VM via SSH.
+#
+# Prerequisites:
+#   1. Docker Hub service connection: 'docker-service-connection'
+#   2. SSH service connection: 'ssh-riwi-prod'
+#   3. Variable group 'production-variables' with:
+#      - VITE_GEMINI_API_KEY
+#      - VITE_API_URL
+# ============================================================
+
+trigger:
+  - main
+
+pool:
+  name: 'Default'
+
+variables:
+  - name: dockerHubConn
+    value: docker-service-connection
+  - group: production-variables
+  - name: dockerHubRepo
+    value: 'sistemasriwi/devlabs-m1-s1'
+  - name: containerName
+    value: devlabs-m1-s1.riwi.io
+  - name: containerPort
+    value: '4032'
+  - name: tagName
+    value: prod
+  - name: sshEndpoint
+    value: ssh-riwi-prod
+
+stages:
+  # ────────────────────────────────────────────
+  # Stage 1: BUILD & PUSH to Docker Hub
+  # ────────────────────────────────────────────
+  - stage: Build
+    displayName: Build & Push container (Prod)
+    jobs:
+      - job: Build
+        steps:
+          - checkout: self
+            clean: 'true'
+
+          - task: UseNode@1
+            displayName: 'Install Node.js 22.x'
+            inputs:
+              version: '22.x'
+
+          - task: Docker@2
+            displayName: Build image (Prod)
+            inputs:
+              command: build
+              containerRegistry: $(dockerHubConn)
+              repository: $(dockerHubRepo)
+              tags: |
+                $(tagName)
+              Dockerfile: $(Build.SourcesDirectory)/Dockerfile
+              buildContext: $(Build.SourcesDirectory)
+              arguments: >
+                --no-cache
+                --build-arg VITE_GEMINI_API_KEY=$(VITE_GEMINI_API_KEY)
+                --build-arg VITE_API_URL=$(VITE_API_URL)
+
+          - task: Docker@2
+            displayName: Push image (Prod)
+            inputs:
+              command: push
+              containerRegistry: $(dockerHubConn)
+              repository: $(dockerHubRepo)
+              tags: |
+                $(tagName)
+
+  # ────────────────────────────────────────────
+  # Stage 2: DEPLOY to production VM via SSH
+  # ────────────────────────────────────────────
+  - stage: Deploy
+    displayName: Deploy to production VM
+    dependsOn: Build
+    jobs:
+      - deployment: Deploy
+        environment: 'production'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - task: SSH@0
+                  displayName: 'Deploy via SSH (Prod)'
+                  inputs:
+                    sshEndpoint: '$(sshEndpoint)'
+                    runOptions: 'inline'
+                    inline: |
+                      if [ "$(docker ps -aq -f name=$(containerName))" ]; then
+                        docker stop $(containerName) || true
+                        docker rm  $(containerName) || true
+                      fi
+
+                      docker rmi -f $(dockerHubRepo):$(tagName) || true
+                      docker pull  $(dockerHubRepo):$(tagName)
+
+                      docker network inspect riwi-network >/dev/null 2>&1 || \
+                        docker network create riwi-network
+
+                      docker run -d \
+                        --name $(containerName) \
+                        -p $(containerPort):8080 \
+                        --restart=always \
+                        --network=riwi-network \
+                        $(dockerHubRepo):$(tagName)
+
+                      docker image prune -a -f
